@@ -24,21 +24,23 @@ function logoDataUrl() {
 }
 
 // Put the PDF file on the clipboard so it can be pasted straight into the chat (⌘V / Ctrl+V).
+// Uses the system's own file-copy so WhatsApp sees a real file (the old raw clipboard formats were ignored).
+const { execFile } = require('child_process');
 function copyFileToClipboard(file) {
-  try {
-    if (isMac) {
-      const plist = '<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd"><plist version="1.0"><array><string>' + file.replace(/&/g, '&amp;').replace(/</g, '&lt;') + '</string></array></plist>';
-      clipboard.writeBuffer('NSFilenamesPboardType', Buffer.from(plist));
-      return true;
-    }
-    if (process.platform === 'win32') {
-      // CF_HDROP: DROPFILES header (20 bytes, wide chars) + file list, double-null terminated
-      const header = Buffer.alloc(20); header.writeUInt32LE(20, 0); header.writeUInt32LE(1, 16);
-      clipboard.writeBuffer('CF_HDROP', Buffer.concat([header, Buffer.from(file + '\0\0', 'utf16le')]));
-      return true;
-    }
-  } catch (e) {}
-  return false;
+  return new Promise((resolve) => {
+    const done = (err) => resolve(!err);
+    try {
+      if (isMac) {
+        execFile('osascript', ['-e', 'on run argv', '-e', 'set the clipboard to (POSIX file (item 1 of argv))', '-e', 'end run', file], { timeout: 8000 }, done);
+        return;
+      }
+      if (process.platform === 'win32') {
+        execFile('powershell.exe', ['-NoProfile', '-STA', '-NonInteractive', '-Command', 'Set-Clipboard -LiteralPath $env:EWF_FILE'], { timeout: 10000, windowsHide: true, env: Object.assign({}, process.env, { EWF_FILE: file }) }, done);
+        return;
+      }
+    } catch (e) {}
+    resolve(false);
+  });
 }
 
 function createWindow() {
@@ -120,7 +122,7 @@ async function whatsapp(id) {
   if (b.accNo) lines.push('', `${b.bank}${b.branch ? ' (' + b.branch + ')' : ''} – ${b.accName} – ${b.accNo}`, 'After paying, please send a photo of the bank slip here.');
   lines.push('', 'Thank you!');
   const msg = encodeURIComponent(lines.join('\n'));
-  const pasted = copyFileToClipboard(file);
+  const pasted = await copyFileToClipboard(file);
   if (!pasted) shell.showItemInFolder(file);
   const useApp = (s.wa || {}).app !== 'web';
   if (useApp) {
