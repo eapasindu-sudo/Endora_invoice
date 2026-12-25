@@ -25,9 +25,11 @@ class Licence {
     this.trialDays = opts.trialDays ?? TRIAL_DAYS;
     this.fetch = opts.fetch || ((u) => fetch(u, { signal: AbortSignal.timeout(15000) }));
     this.now = opts.now || (() => Date.now());
-    this.machine = opts.machine || machineId();
     this.s = this.load();
-    if (!this.s.firstRun) { this.s.firstRun = this.now(); this.save(); }
+    // The computer id is made once and kept, so a changed Wi-Fi/VPN/network adapter or PC name never makes this PC look like a new one
+    // (which used to use up the key's seat and ask for the key again).
+    this.machine = opts.machine || this.s.machine || (this.s.machine = machineId());
+    if (!this.s.firstRun || !this.s.machine) { this.s.firstRun = this.s.firstRun || this.now(); if (!opts.machine) this.s.machine = this.machine; this.save(); }
   }
   load() { try { return JSON.parse(fs.readFileSync(this.file, 'utf8')); } catch { return {}; } }
   save() { try { fs.mkdirSync(path.dirname(this.file), { recursive: true }); fs.writeFileSync(this.file, JSON.stringify(this.s, null, 1)); } catch { /* read-only disk: keep in memory */ } }

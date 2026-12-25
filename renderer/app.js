@@ -87,6 +87,7 @@ function settings() {
   <h2>Backups</h2><div class="card"><p class="muted" style="margin:0">Your data stays on this computer. Once a day (and when you close the app) a copy goes to every folder below: another drive, your Google Drive folder, a USB drive. The newest ${esc(s.backupKeep)} copies are kept.</p>
   <table style="margin-top:8px">${(s.backupDirs || []).map((d, i) => `<tr><td>${esc(d)}</td><td class="n"><button class="btn sm red" data-act="delDir" data-i="${i}">Remove</button></td></tr>`).join('') || '<tr><td class="muted">No backup folder yet.</td></tr>'}</table>
   <div class="bar" style="margin-top:10px"><button class="btn" data-act="addDir">+ Add backup folder</button><button class="btn" data-act="backupNow">Back up now</button><button class="btn" data-act="restore">Restore from a backup…</button><span class="muted">Last backup: ${s.lastBackup ? new Date(s.lastBackup).toLocaleString() : 'never'}</span></div></div>
+  <h2>Invoice design</h2><div class="card"><div class="row"><div><label>Default look for new PDFs</label><select id="t_theme">${themeOpts(s.theme)}</select></div><div></div></div><p class="muted" style="margin:8px 0 0">Five looks: Classic gold, Modern black, Ocean blue, Rose blush, Emerald green. You can also pick a different look for one invoice when you open it.</p></div>
   <h2>Logo</h2><div class="card"><div class="bar">${LOGO ? `<img class="logoprev" src="${LOGO}">` : '<span class="muted">No logo yet.</span>'}<button class="btn" data-act="pickLogo">Choose logo…</button><span class="muted">PNG or JPG. It goes on every invoice and in the app.</span></div></div>
   <h2>WhatsApp</h2><div class="card"><div class="row"><div><label>Open invoices in</label><select id="w_app"><option value="app"${(s.wa || {}).app !== 'web' ? ' selected' : ''}>WhatsApp app on this computer</option><option value="web"${(s.wa || {}).app === 'web' ? ' selected' : ''}>WhatsApp Web (browser)</option></select></div><div><label>Country code for local numbers</label><input id="w_cc" value="${esc((s.wa || {}).country || '94')}"></div></div>
   <p class="muted" style="margin:8px 0 0">The WhatsApp button opens the client's chat with the message typed in and copies the invoice PDF. Paste it into the chat with <b>⌘V</b> (Mac) or <b>Ctrl+V</b> (Windows), then press Enter.</p></div>
@@ -94,6 +95,8 @@ function settings() {
   <div class="bar" style="margin-top:16px"><button class="btn gold" data-act="saveSettings">Save settings</button></div>`;
 }
 
+const THEME_LIST = [['classic', 'Classic gold', '#c8a96a'], ['mono', 'Modern black', '#111111'], ['ocean', 'Ocean blue', '#2b7a9b'], ['rose', 'Rose blush', '#d58a9c'], ['emerald', 'Emerald green', '#3f8f6b']];
+const themeOpts = (cur) => THEME_LIST.map(([id, n]) => `<option value="${id}"${(cur || 'classic') === id ? ' selected' : ''}>${n}</option>`).join('');
 /* ---------------- Booking form ---------------- */
 let EDIT = null;
 function bookingForm(b) {
@@ -144,6 +147,7 @@ function invoiceView(id) {
   <div class="row" style="margin-top:8px"><div><label>Date</label><input type="date" id="payD" value="${today()}"></div><div><label>Amount</label><input type="number" id="payA" value="${t.paid ? t.due : Math.min(DB.settings.advance || 0, t.due) || t.due}"></div><div><label>Method</label><select id="payM"><option>Bank transfer</option><option>Cash</option><option>Card</option><option>Online</option></select></div><div><label>Note</label><input id="payN" placeholder="Advance / balance / slip no"></div><div style="flex:0 0 auto;align-self:flex-end"><button class="btn" data-act="addPay">+ Record payment</button></div></div>
   <label>Notes on the invoice</label><textarea data-inv="notes">${esc(i.notes)}</textarea>
   <div class="bar" style="margin-top:14px"><button class="btn red" data-act="delInvoice">Delete</button><button class="btn" data-act="cancelInvoice">${i.status === 'Cancelled' ? 'Un-cancel' : 'Cancel invoice'}</button><span class="sp"></span>
+  <select data-inv="theme" title="Invoice design" style="width:auto">${themeOpts(i.theme || DB.settings.theme)}</select>
   <button class="btn" data-act="pdf">PDF</button><button class="btn" data-act="print">Print</button><button class="btn" data-act="email">Email</button><button class="btn gold" data-act="wa">WhatsApp</button></div>`);
   modal.inv = i;
 }
@@ -249,7 +253,7 @@ const ACT = {
       bank: { bank: v('b_bank'), branch: v('b_branch'), accName: v('b_name'), accNo: v('b_no') },
       invoicePrefix: v('i_pre'), nextInvoiceNo: Math.max(1, num(v('i_next'))), currency: v('i_cur') || 'LKR', advance: num(v('i_adv')), terms: lines(v('i_terms')),
       smtp: Object.assign({}, DB.settings.smtp, { user: v('m_user'), pass: v('m_pass'), host: v('m_host') || 'smtp.gmail.com', port: num(v('m_port')) || 465, secure: num(v('m_port')) !== 587 }),
-      pin: v('p_pin'), wa: { app: v('w_app'), country: v('w_cc').replace(/\D/g, '') || '94' },
+      theme: v('t_theme'), pin: v('p_pin'), wa: { app: v('w_app'), country: v('w_cc').replace(/\D/g, '') || '94' },
     });
     await reload(); toast('Settings saved.');
   },
